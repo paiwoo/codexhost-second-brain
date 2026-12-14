@@ -1,5 +1,11 @@
 # 更新记录 / Changelog
 
+## 未发布 / Unreleased
+
+修了 Windows 上找不到 Codex 的问题（issue #1）：用 OpenAI 的 Windows 独立安装脚本装的 Codex CLI，`codex.exe` 在 `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`，插件以前只查 `~/.local/bin` 和 npm 的位置，凝练 Codex 对话时说找不到 codex。现在也查这个目录（排在 npm 版之前），并且在常见位置都没有时，再到 PATH 上的各个文件夹里找，所以装在自定义目录里的 Codex 和 Claude Code 也能找到。
+
+Fixed Codex not being found on Windows (issue #1): with the Codex CLI from OpenAI's standalone Windows installer, `codex.exe` is in `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`, but the extension looked only in `~/.local/bin` and npm's folder, so summarizing a Codex conversation said codex was not found. Now it looks there too (before the npm one), and when none of the usual places has it, in each folder on PATH, so Codex and Claude Code installed in a folder of their own are found as well.
+
 ## 0.11.1
 
 悬停卡片在状态行下面写出这个对话所在的文件夹，例如「文件夹 shop-web」，和侧栏的分组一致；「文件夹」和「现在」「接着」等标签一样用强调色，名字用正文颜色。以前在侧栏的「最近」或「置顶」里看不出一个对话属于哪个文件夹，现在卡片上直接写着。codexhost 只为这一个对话建的文件夹（`thread-…`）不算项目，不显示；远程主机上的对话也写出它在那台电脑上的文件夹。页脚的标签和文件夹同名时不再重复显示。另外修了一处：页脚只有一个很短的标签（例如 `#修复`）时，以前会被当成「放不下」而隐藏，现在放得下就照常显示。

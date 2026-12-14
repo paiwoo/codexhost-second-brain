@@ -1738,13 +1738,13 @@ function searchConversations(input) {
     }
   }
   const words = query.toLowerCase().split(/\s+/u).filter(Boolean);
-  const candidates2 = /* @__PURE__ */ new Set([
+  const candidates = /* @__PURE__ */ new Set([
     ...Object.keys(sources.state.conversations),
     ...Object.keys(index.threads),
     ...Object.keys(sources.state.prompts),
     ...(input.favorites ?? []).map((favorite) => favorite.threadId)
   ]);
-  for (const threadId of candidates2) {
+  for (const threadId of candidates) {
     const refs = byThread.get(threadId) ?? [];
     const fields = fieldsOf(threadId, input, refs, sources.draftOf?.(threadId));
     const haystack = fields.map(({ text: text3 }) => text3.toLowerCase()).join("\n");
@@ -4328,22 +4328,30 @@ var CODEX_FEATURES_OFF = [
   "image_generation",
   "multi_agent"
 ];
-function candidates(name) {
-  const home = os3.homedir();
-  if (process.platform === "win32")
-    return [path11.join(home, ".local", "bin", `${name}.exe`), path11.join(process.env.APPDATA ?? path11.join(home, "AppData", "Roaming"), "npm", `${name}.cmd`)];
+function executableCandidates(name, platform = process.platform, env = process.env, home = os3.homedir()) {
+  const p = platform === "win32" ? path11.win32 : path11.posix;
+  const onPath = (env.PATH ?? env.Path ?? "").split(p.delimiter).filter((folder) => folder && p.isAbsolute(folder));
+  if (platform === "win32")
+    return [
+      p.join(home, ".local", "bin", `${name}.exe`),
+      // Where OpenAI's standalone installer (install.ps1) puts codex.exe unless told otherwise.
+      ...name === "codex" ? [p.join(env.LOCALAPPDATA ?? p.join(home, "AppData", "Local"), "Programs", "OpenAI", "Codex", "bin", "codex.exe")] : [],
+      p.join(env.APPDATA ?? p.join(home, "AppData", "Roaming"), "npm", `${name}.cmd`),
+      ...onPath.map((folder) => p.join(folder, `${name}.exe`))
+    ];
   return [
-    path11.join(home, ".local", "bin", name),
-    path11.join(home, ".claude", "local", name),
+    p.join(home, ".local", "bin", name),
+    p.join(home, ".claude", "local", name),
     "/opt/homebrew/bin/" + name,
     "/usr/local/bin/" + name,
-    path11.join(home, ".npm-global", "bin", name),
-    path11.join(home, ".bun", "bin", name),
-    "/usr/bin/" + name
+    p.join(home, ".npm-global", "bin", name),
+    p.join(home, ".bun", "bin", name),
+    "/usr/bin/" + name,
+    ...onPath.map((folder) => p.join(folder, name))
   ];
 }
 function findExecutable(name) {
-  return candidates(name).find((candidate) => existsSync2(candidate));
+  return executableCandidates(name).find((candidate) => existsSync2(candidate));
 }
 async function claudeSettingsEnv(home = os3.homedir()) {
   try {
@@ -5104,7 +5112,7 @@ var Summarizer = class {
   #plan(state, index, settings, requestedAt) {
     const plan = { total: 0, done: 0, failed: 0, skipped: 0, full: 0, pending: [] };
     const tried = this.#tried.known(requestedAt);
-    const candidates2 = [];
+    const candidates = [];
     for (const [threadId, record] of Object.entries(index.threads)) {
       if (record.unreadable || record.turns <= 0 || isExcluded(state, threadId)) continue;
       if (record.hostId && this.#deps.remote?.down(record.hostId)) continue;
@@ -5116,11 +5124,11 @@ var Summarizer = class {
       else if (!this.#mayRoute(threadId, settings, record.harnessId)) plan.skipped += 1;
       else if (this.#running.has(threadId)) continue;
       else if (tried.has(threadId) || !this.#retryDue(threadId, record.updatedAt)) plan.failed += 1;
-      else candidates2.push({ threadId, updatedAt: record.updatedAt, kept: conversation !== void 0, ...record.hostId ? { hostId: record.hostId } : {} });
+      else candidates.push({ threadId, updatedAt: record.updatedAt, kept: conversation !== void 0, ...record.hostId ? { hostId: record.hostId } : {} });
     }
-    candidates2.sort((a, b) => (ms(b.updatedAt) ?? 0) - (ms(a.updatedAt) ?? 0));
+    candidates.sort((a, b) => (ms(b.updatedAt) ?? 0) - (ms(a.updatedAt) ?? 0));
     let room = this.#room(state);
-    for (const candidate of candidates2) {
+    for (const candidate of candidates) {
       if (!candidate.kept && room <= 0) {
         plan.full += 1;
         plan.total -= 1;
