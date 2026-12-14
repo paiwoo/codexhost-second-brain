@@ -22,6 +22,12 @@ describe("where claude and codex are looked for", () => {
     expect(executableCandidates("codex", "win32", { PATH: "" }, HOME)).toContain(`${HOME}\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe`);
   });
 
+  it("takes an empty LOCALAPPDATA as missing, never as a folder relative to wherever it runs (PR #2)", () => {
+    const list = executableCandidates("codex", "win32", { LOCALAPPDATA: "", PATH: "" }, HOME);
+    expect(list).toContain(`${HOME}\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe`);
+    expect(list.every((candidate) => /^[A-Z]:\\/u.test(candidate))).toBe(true);
+  });
+
   it("does not look in OpenAI's folder for claude", () => {
     expect(executableCandidates("claude", "win32", WIN_ENV, HOME).some((candidate) => candidate.includes("OpenAI"))).toBe(false);
   });

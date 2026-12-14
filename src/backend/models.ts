@@ -103,8 +103,9 @@ export function executableCandidates(name: Engine, platform: NodeJS.Platform = p
   if (platform === "win32")
     return [
       p.join(home, ".local", "bin", `${name}.exe`),
-      // Where OpenAI's standalone installer (install.ps1) puts codex.exe unless told otherwise.
-      ...(name === "codex" ? [p.join(env.LOCALAPPDATA ?? p.join(home, "AppData", "Local"), "Programs", "OpenAI", "Codex", "bin", "codex.exe")] : []),
+      // Where OpenAI's standalone installer (install.ps1) puts codex.exe unless told otherwise. An
+      // empty LOCALAPPDATA counts as none: a host backend may pass it so (PR #2).
+      ...(name === "codex" ? [p.join(env.LOCALAPPDATA || p.join(home, "AppData", "Local"), "Programs", "OpenAI", "Codex", "bin", "codex.exe")] : []),
       p.join(env.APPDATA ?? p.join(home, "AppData", "Roaming"), "npm", `${name}.cmd`),
       ...onPath.map((folder) => p.join(folder, `${name}.exe`)),
     ];
