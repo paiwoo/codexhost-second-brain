@@ -94,8 +94,16 @@ export const CODEX_FEATURES_OFF = [
 
 function candidates(name: Engine): string[] {
   const home = os.homedir();
-  if (process.platform === "win32")
-    return [path.join(home, ".local", "bin", `${name}.exe`), path.join(process.env.APPDATA ?? path.join(home, "AppData", "Roaming"), "npm", `${name}.cmd`)];
+  if (os.platform() === "win32") {
+    const paths = [path.join(home, ".local", "bin", `${name}.exe`)];
+    if (name === "codex") {
+      // The standalone Windows installer puts codex.exe here. Host backends may lack LOCALAPPDATA.
+      const local = process.env.LOCALAPPDATA || path.join(home, "AppData", "Local");
+      paths.push(path.join(local, "Programs", "OpenAI", "Codex", "bin", "codex.exe"));
+    }
+    const roaming = process.env.APPDATA ?? path.join(home, "AppData", "Roaming");
+    return [...paths, path.join(roaming, "npm", `${name}.cmd`)];
+  }
   return [
     path.join(home, ".local", "bin", name),
     path.join(home, ".claude", "local", name),

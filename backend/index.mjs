@@ -4330,8 +4330,15 @@ var CODEX_FEATURES_OFF = [
 ];
 function candidates(name) {
   const home = os3.homedir();
-  if (process.platform === "win32")
-    return [path11.join(home, ".local", "bin", `${name}.exe`), path11.join(process.env.APPDATA ?? path11.join(home, "AppData", "Roaming"), "npm", `${name}.cmd`)];
+  if (os3.platform() === "win32") {
+    const paths = [path11.join(home, ".local", "bin", `${name}.exe`)];
+    if (name === "codex") {
+      const local = process.env.LOCALAPPDATA || path11.join(home, "AppData", "Local");
+      paths.push(path11.join(local, "Programs", "OpenAI", "Codex", "bin", "codex.exe"));
+    }
+    const roaming = process.env.APPDATA ?? path11.join(home, "AppData", "Roaming");
+    return [...paths, path11.join(roaming, "npm", `${name}.cmd`)];
+  }
   return [
     path11.join(home, ".local", "bin", name),
     path11.join(home, ".claude", "local", name),
