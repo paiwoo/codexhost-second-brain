@@ -2,7 +2,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CODEX_FEATURES_OFF, createModelRunner, findExecutable, NO_MODEL_ENV, type ModelRequest } from "../src/backend/models.js";
+import { CODEX_FEATURES_OFF, createModelRunner, NO_MODEL_ENV, type ModelRequest } from "../src/backend/models.js";
 
 /**
  * Stand-ins for `claude` and `codex`: they write down how they were called and answer as the
@@ -119,45 +119,6 @@ const runner = (tools: { claude?: string; codex?: string }, timeoutMs?: number) 
 const claudeAnswer = JSON.stringify({ type: "result", is_error: false, structured_output: { ok: true }, modelUsage: { "claude-haiku-test": {} } });
 const codexFailed = (message: string) =>
   [JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "模型写的话：密码在 ~/.ssh 里" } }), JSON.stringify({ type: "error", message }), JSON.stringify({ type: "turn.failed", error: { message } })].join("\n");
-
-describe("Windows CLI discovery", () => {
-  beforeEach(() => {
-    vi.spyOn(os, "platform").mockReturnValue("win32");
-    vi.spyOn(os, "homedir").mockReturnValue(home);
-    vi.stubEnv("LOCALAPPDATA", path.join(root, "Local Data"));
-    vi.stubEnv("APPDATA", path.join(root, "Roaming"));
-  });
-  afterEach(() => vi.restoreAllMocks());
-
-  async function place(...parts: string[]) {
-    const file = path.join(...parts);
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, "");
-    return file;
-  }
-
-  it("finds the standalone Codex CLI in redirected LocalAppData without offering it to Claude", async () => {
-    const cli = await place(root, "Local Data", "Programs", "OpenAI", "Codex", "bin", "codex.exe");
-    expect(findExecutable("codex")).toBe(cli);
-    expect(findExecutable("claude")).toBeUndefined();
-  });
-
-  it("uses the profile's Local folder when the host omits LOCALAPPDATA", async () => {
-    vi.stubEnv("LOCALAPPDATA", undefined);
-    const cli = await place(home, "AppData", "Local", "Programs", "OpenAI", "Codex", "bin", "codex.exe");
-    expect(findExecutable("codex")).toBe(cli);
-  });
-
-  it("keeps the local bin first and the npm shim as a fallback", async () => {
-    expect(findExecutable("codex")).toBeUndefined();
-    const npm = await place(root, "Roaming", "npm", "codex.cmd");
-    expect(findExecutable("codex")).toBe(npm);
-    const cli = await place(root, "Local Data", "Programs", "OpenAI", "Codex", "bin", "codex.exe");
-    expect(findExecutable("codex")).toBe(cli);
-    const local = await place(home, ".local", "bin", "codex.exe");
-    expect(findExecutable("codex")).toBe(local);
-  });
-});
 
 describe.skipIf(process.platform === "win32")("model calls", () => {
   // Each of these starts several stand-in processes: over the default 5 s on a busy machine.

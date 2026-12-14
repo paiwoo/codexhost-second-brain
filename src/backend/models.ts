@@ -92,31 +92,37 @@ export const CODEX_FEATURES_OFF = [
   "multi_agent",
 ] as const;
 
-function candidates(name: Engine): string[] {
-  const home = os.homedir();
-  if (os.platform() === "win32") {
-    const paths = [path.join(home, ".local", "bin", `${name}.exe`)];
-    if (name === "codex") {
-      // The standalone Windows installer puts codex.exe here. Host backends may lack LOCALAPPDATA.
-      const local = process.env.LOCALAPPDATA || path.join(home, "AppData", "Local");
-      paths.push(path.join(local, "Programs", "OpenAI", "Codex", "bin", "codex.exe"));
-    }
-    const roaming = process.env.APPDATA ?? path.join(home, "AppData", "Roaming");
-    return [...paths, path.join(roaming, "npm", `${name}.cmd`)];
-  }
+/**
+ * Where `name` may be installed, in the order looked at: the usual install locations, then each
+ * folder on PATH (an install in a folder of its own). The platform, environment and home are
+ * parameters for the tests.
+ */
+export function executableCandidates(name: Engine, platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): string[] {
+  const p = platform === "win32" ? path.win32 : path.posix;
+  const onPath = (env.PATH ?? env.Path ?? "").split(p.delimiter).filter((folder) => folder && p.isAbsolute(folder));
+  if (platform === "win32")
+    return [
+      p.join(home, ".local", "bin", `${name}.exe`),
+      // Where OpenAI's standalone installer (install.ps1) puts codex.exe unless told otherwise. An
+      // empty LOCALAPPDATA counts as none: a host backend may pass it so (PR #2).
+      ...(name === "codex" ? [p.join(env.LOCALAPPDATA || p.join(home, "AppData", "Local"), "Programs", "OpenAI", "Codex", "bin", "codex.exe")] : []),
+      p.join(env.APPDATA ?? p.join(home, "AppData", "Roaming"), "npm", `${name}.cmd`),
+      ...onPath.map((folder) => p.join(folder, `${name}.exe`)),
+    ];
   return [
-    path.join(home, ".local", "bin", name),
-    path.join(home, ".claude", "local", name),
+    p.join(home, ".local", "bin", name),
+    p.join(home, ".claude", "local", name),
     "/opt/homebrew/bin/" + name,
     "/usr/local/bin/" + name,
-    path.join(home, ".npm-global", "bin", name),
-    path.join(home, ".bun", "bin", name),
+    p.join(home, ".npm-global", "bin", name),
+    p.join(home, ".bun", "bin", name),
     "/usr/bin/" + name,
+    ...onPath.map((folder) => p.join(folder, name)),
   ];
 }
 
 export function findExecutable(name: Engine): string | undefined {
-  return candidates(name).find((candidate) => existsSync(candidate));
+  return executableCandidates(name).find((candidate) => existsSync(candidate));
 }
 
 /**
